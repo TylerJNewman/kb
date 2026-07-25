@@ -43,6 +43,8 @@ type JsonRecord = Record<string, unknown>;
 
 export const SUPPORTED_BASIC_MEMORY_VERSION = "0.22.1";
 export const SUPPORTED_BASIC_MEMORY_PACKAGE = `basic-memory==${SUPPORTED_BASIC_MEMORY_VERSION}`;
+export const SUPPORTED_LITELLM_VERSION = "1.91.4";
+export const SUPPORTED_LITELLM_PACKAGE = `litellm==${SUPPORTED_LITELLM_VERSION}`;
 
 const DEFAULT_ENGINE_TIMEOUT_MS = 30_000;
 const REINDEX_TIMEOUT_MS = 300_000;
@@ -122,7 +124,7 @@ const BARE_BM_RUNNER: EngineRunner = {
 
 const UVX_RUNNER: EngineRunner = {
   command: "uvx",
-  argsPrefix: ["--from", SUPPORTED_BASIC_MEMORY_PACKAGE, "bm"],
+  argsPrefix: ["--from", SUPPORTED_BASIC_MEMORY_PACKAGE, "--with", SUPPORTED_LITELLM_PACKAGE, "bm"],
   dependency: "uvx",
 };
 

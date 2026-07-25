@@ -2,6 +2,7 @@ import { expect, test } from "bun:test";
 import { mkdir, mkdtemp, readFile, rm, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
+import { buildBasicMemoryCommand } from "../src/engine/basic-memory";
 import {
   FORMAT_VERSION,
   INDEX_LINE_FORMAT,
@@ -27,7 +28,6 @@ import {
 const fixturesDir = join(import.meta.dir, "fixtures");
 const basicMemoryContractDir = join(fixturesDir, "basic-memory-contract");
 const realBasicMemoryTest = process.env.KB_REAL_BASIC_MEMORY_CONTRACT === "1" ? test : test.skip;
-const supportedBasicMemoryPackage = "basic-memory==0.22.1";
 
 test("kb.yaml fixture pins the scaffold config contract", async () => {
   const yaml = await readFixture("kb.yaml");
@@ -453,7 +453,7 @@ async function expectBasicMemoryOk(args: string[], cwd: string, env: Record<stri
 }
 
 async function runPinnedBasicMemory(args: string[], cwd: string, env: Record<string, string | undefined>): Promise<{ code: number; stdout: string; stderr: string }> {
-  const proc = Bun.spawn(["uvx", "--from", supportedBasicMemoryPackage, "bm", ...args], {
+  const proc = Bun.spawn(buildBasicMemoryCommand(args), {
     cwd,
     env,
     stdout: "pipe",

@@ -1728,6 +1728,7 @@ test("kb search uses the pinned Basic Memory runner when the Engine is enabled a
     "uvx",
     recordingBasicMemoryUvxScript(`
 if [ "$1" = "--version" ]; then echo 'Basic Memory version: 0.22.1'; exit 0; fi
+${homeResearchProjectListResponseShell()}
 if [ "$1" = "tool" ] && [ "$2" = "search-notes" ]; then
   /bin/cat '${fixturePath("search-entity.json")}'
   exit 0
@@ -1753,8 +1754,9 @@ Results: 1
   });
   expect(await readFile(join(harness.home, "engine-calls"), "utf8")).toBe(
     "uvx --version\n"
-      + "uvx --from basic-memory==0.22.1 bm --version\n"
-      + "uvx --from basic-memory==0.22.1 bm tool search-notes durable observation --project research\n",
+      + "uvx --from basic-memory==0.22.1 --with litellm==1.91.4 bm --version\n"
+      + "uvx --from basic-memory==0.22.1 --with litellm==1.91.4 bm project list --local --json\n"
+      + "uvx --from basic-memory==0.22.1 --with litellm==1.91.4 bm tool search-notes durable observation --project research\n",
   );
   expect(await readFile(join(kbDir, "log.md"), "utf8")).toContain("query | durable observation");
 });
@@ -1784,6 +1786,7 @@ Line format:
     "uvx",
     basicMemoryUvxScript(`
 if [ "$1" = "--version" ]; then echo 'Basic Memory version: 0.22.1'; exit 0; fi
+${homeResearchProjectListResponseShell()}
 if [ "$1" = "tool" ] && [ "$2" = "search-notes" ]; then
   /bin/cat '${fixturePath("search-entity.json")}'
   exit 0
@@ -1810,7 +1813,10 @@ Line format:
 `);
   await harness.writeFakeExecutable(
     "uvx",
-    basicMemoryUvxScript("if [ \"$1\" = \"--version\" ]; then echo 'Basic Memory version: 0.22.1'; exit 0; fi\necho 'missing project' >&2\nexit 1"),
+    basicMemoryUvxScript(`if [ "$1" = "--version" ]; then echo 'Basic Memory version: 0.22.1'; exit 0; fi
+${homeResearchProjectListResponseShell()}
+echo 'missing project' >&2
+exit 1`),
   );
 
   const result = await harness.runKb(["search", "fallback", "--kb", "research"]);
@@ -1831,6 +1837,7 @@ test("kb search rejects malformed Engine entries instead of returning partial tr
     "uvx",
     basicMemoryUvxScript(`
 if [ "$1" = "--version" ]; then echo 'Basic Memory version: 0.22.1'; exit 0; fi
+${homeResearchProjectListResponseShell()}
 if [ "$1" = "tool" ] && [ "$2" = "search-notes" ]; then
   echo '{"results":[{"title":"Valid","file_path":"memories/valid.md","matched_chunk":"needle"},{"title":"Broken"}]}'
   exit 0
@@ -1966,6 +1973,8 @@ Line format:
 ${INDEX_LINE_FORMAT}
 ${indexLine(ref, "Acme Client Call", "meeting", "Acme approved the structured archive.")}
 `);
+  const changedAt = new Date("2026-07-10T12:00:00.000Z");
+  await utimes(join(kbDir, ref), changedAt, changedAt);
 
   const status = await harness.runKb(["status", "--in", "research"]);
   const search = await harness.runKb(["search", "structured archive", "--in", "research"]);
@@ -2082,11 +2091,11 @@ ${projectListSequenceShell([
   expect(result).toEqual({ code: 0, stdout: "Search enabled for research. Arm: b1. Existing files unchanged.\n", stderr: "" });
   expect(await readFile(join(kbDir, "kb.yaml"), "utf8")).toMatch(/^schemaVersion: 1\nformatVersion: basic-memory-note-v1\narm: b1\nengine:\n  basicMemory:\n    state: enabled\n    project: research\nlastReflectAt: null\nkbId: kb_[0-9a-f]{16}\n$/);
   expect(await readFile(join(harness.home, "engine-calls"), "utf8")).toBe(`uvx --version
-uvx --from basic-memory==0.22.1 bm --version
-uvx --from basic-memory==0.22.1 bm project list --local --json
-uvx --from basic-memory==0.22.1 bm project add research ${kbDir}
-uvx --from basic-memory==0.22.1 bm project list --local --json
-uvx --from basic-memory==0.22.1 bm reindex --project research --search
+uvx --from basic-memory==0.22.1 --with litellm==1.91.4 bm --version
+uvx --from basic-memory==0.22.1 --with litellm==1.91.4 bm project list --local --json
+uvx --from basic-memory==0.22.1 --with litellm==1.91.4 bm project add research ${kbDir}
+uvx --from basic-memory==0.22.1 --with litellm==1.91.4 bm project list --local --json
+uvx --from basic-memory==0.22.1 --with litellm==1.91.4 bm reindex --project research --search
 `);
 });
 
@@ -2101,7 +2110,7 @@ test("kb enable search validates canonical documents before external Engine work
   expect(result).toEqual({
     code: 64,
     stdout: "",
-    stderr: "kb: invalid KB documents: memories/broken.md: missing Basic Memory frontmatter; run `kb check`\n",
+    stderr: "kb: invalid KB documents: memories/broken.md: frontmatter is missing permalink; run `kb check`\n",
   });
   expect(await readdir(harness.home)).not.toContain("engine-calls");
   expect(await readFile(join(kbDir, "kb.yaml"), "utf8")).toContain("arm: b0\n");
@@ -2191,7 +2200,7 @@ exit 2
   expect(afterSearch.code).toBe(0);
   expect(searchRefs(afterSearch.stdout)).toEqual(beforeRefs);
   expect(await readFile(join(harness.home, "engine-calls"), "utf8")).toContain(
-    "uvx --from basic-memory==0.22.1 bm tool search-notes sharedterm --project research\n",
+    "uvx --from basic-memory==0.22.1 --with litellm==1.91.4 bm tool search-notes sharedterm --project research\n",
   );
 }, MULTI_PROCESS_TEST_TIMEOUT_MS);
 
@@ -2492,9 +2501,9 @@ exit 2
   expect(result).toEqual({ code: 0, stdout: "Search enabled for research. Arm: b1. Existing files unchanged.\n", stderr: "" });
   expect(await readFile(join(kbDir, "kb.yaml"), "utf8")).toContain("arm: b1\n");
   expect(await readFile(join(harness.home, "engine-calls"), "utf8")).toBe(`uvx --version
-uvx --from basic-memory==0.22.1 bm --version
-uvx --from basic-memory==0.22.1 bm project list --local --json
-uvx --from basic-memory==0.22.1 bm reindex --project research --search
+uvx --from basic-memory==0.22.1 --with litellm==1.91.4 bm --version
+uvx --from basic-memory==0.22.1 --with litellm==1.91.4 bm project list --local --json
+uvx --from basic-memory==0.22.1 --with litellm==1.91.4 bm reindex --project research --search
 `);
 });
 
@@ -2522,8 +2531,8 @@ exit 2
   });
   expect(await readFile(join(kbDir, "kb.yaml"), "utf8")).toBe(beforeConfig);
   expect(await readFile(join(harness.home, "engine-calls"), "utf8")).toBe(`uvx --version
-uvx --from basic-memory==0.22.1 bm --version
-uvx --from basic-memory==0.22.1 bm project list --local --json
+uvx --from basic-memory==0.22.1 --with litellm==1.91.4 bm --version
+uvx --from basic-memory==0.22.1 --with litellm==1.91.4 bm project list --local --json
 `);
 });
 
@@ -2673,11 +2682,11 @@ exit 2
 
   expect(result).toEqual({ code: 0, stdout: "Search enabled for research. Arm: b1. Existing files unchanged.\n", stderr: "" });
   expect(await readFile(join(harness.home, "engine-calls"), "utf8")).toBe(`uvx --version
-uvx --from basic-memory==0.22.1 bm --version
-uvx --from basic-memory==0.22.1 bm project list --local --json
-uvx --from basic-memory==0.22.1 bm project add research ${kbDir}
-uvx --from basic-memory==0.22.1 bm project list --local --json
-uvx --from basic-memory==0.22.1 bm reindex --project research --search
+uvx --from basic-memory==0.22.1 --with litellm==1.91.4 bm --version
+uvx --from basic-memory==0.22.1 --with litellm==1.91.4 bm project list --local --json
+uvx --from basic-memory==0.22.1 --with litellm==1.91.4 bm project add research ${kbDir}
+uvx --from basic-memory==0.22.1 --with litellm==1.91.4 bm project list --local --json
+uvx --from basic-memory==0.22.1 --with litellm==1.91.4 bm reindex --project research --search
 `);
 });
 
@@ -2708,10 +2717,10 @@ exit 2
   });
   expect(await readFile(join(kbDir, "kb.yaml"), "utf8")).toBe(beforeConfig);
   expect(await readFile(join(harness.home, "engine-calls"), "utf8")).toBe(`uvx --version
-uvx --from basic-memory==0.22.1 bm --version
-uvx --from basic-memory==0.22.1 bm project list --local --json
-uvx --from basic-memory==0.22.1 bm project add research ${kbDir}
-uvx --from basic-memory==0.22.1 bm project list --local --json
+uvx --from basic-memory==0.22.1 --with litellm==1.91.4 bm --version
+uvx --from basic-memory==0.22.1 --with litellm==1.91.4 bm project list --local --json
+uvx --from basic-memory==0.22.1 --with litellm==1.91.4 bm project add research ${kbDir}
+uvx --from basic-memory==0.22.1 --with litellm==1.91.4 bm project list --local --json
 `);
 });
 

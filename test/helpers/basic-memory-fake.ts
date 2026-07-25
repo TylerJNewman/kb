@@ -6,7 +6,7 @@ export type FakeBasicMemoryProject = {
 export function basicMemoryUvxScript(body: string): string {
   return `#!/bin/sh
 if [ "$1" = "--version" ]; then exit 0; fi
-if [ "$1" = "--from" ] && [ "$2" = "basic-memory==0.22.1" ] && [ "$3" = "bm" ]; then shift 3; fi
+if [ "$1" = "--from" ] && [ "$2" = "basic-memory==0.22.1" ] && [ "$3" = "--with" ] && [ "$4" = "litellm==1.91.4" ] && [ "$5" = "bm" ]; then shift 5; fi
 ${body}
 exit 2
 `;
@@ -16,7 +16,7 @@ export function recordingBasicMemoryUvxScript(body: string): string {
   return `#!/bin/sh
 printf 'uvx %s\\n' "$*" >> "$HOME/engine-calls"
 if [ "$1" = "--version" ]; then exit 0; fi
-if [ "$1" = "--from" ] && [ "$2" = "basic-memory==0.22.1" ] && [ "$3" = "bm" ]; then shift 3; fi
+if [ "$1" = "--from" ] && [ "$2" = "basic-memory==0.22.1" ] && [ "$3" = "--with" ] && [ "$4" = "litellm==1.91.4" ] && [ "$5" = "bm" ]; then shift 5; fi
 ${body}
 exit 2
 `;

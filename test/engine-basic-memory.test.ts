@@ -35,6 +35,8 @@ test("Basic Memory fallback command construction stays pinned", () => {
     "uvx",
     "--from",
     "basic-memory==0.22.1",
+    "--with",
+    "litellm==1.91.4",
     "bm",
     "tool",
     "search-notes",
@@ -123,8 +125,8 @@ exit 92
 ${assertEnvironment}
 printf 'uvx' > '${join(root, "uvx-environment-ok")}'
 if [ "$1" = "--version" ]; then echo 'uvx 0.8.0'; exit 0; fi
-if [ "$1" = "--from" ] && [ "$2" = "basic-memory==0.22.1" ] && [ "$3" = "bm" ] && [ "$4" = "--version" ]; then echo 'Basic Memory version: 0.22.1'; exit 0; fi
-if [ "$1" = "--from" ] && [ "$4" = "project" ] && [ "$5" = "list" ]; then printf '{"projects":[]}\\n'; exit 0; fi
+if [ "$1" = "--from" ] && [ "$2" = "basic-memory==0.22.1" ] && [ "$3" = "--with" ] && [ "$4" = "litellm==1.91.4" ] && [ "$5" = "bm" ] && [ "$6" = "--version" ]; then echo 'Basic Memory version: 0.22.1'; exit 0; fi
+if [ "$1" = "--from" ] && [ "$6" = "project" ] && [ "$7" = "list" ]; then printf '{"projects":[]}\\n'; exit 0; fi
 exit 92
 `);
 
@@ -136,8 +138,8 @@ test.serial("uvx fallback stays pinned for availability, reindex, and read-only 
   await fakeExecutable("uvx", `#!/bin/sh
 printf '%s\\n' "$*" >> '${join(root, "calls")}'
 if [ "$1" = "--version" ]; then echo 'uvx 0.8.0'; exit 0; fi
-if [ "$1" != "--from" ] || [ "$2" != "basic-memory==0.22.1" ] || [ "$3" != "bm" ]; then exit 91; fi
-shift 3
+if [ "$1" != "--from" ] || [ "$2" != "basic-memory==0.22.1" ] || [ "$3" != "--with" ] || [ "$4" != "litellm==1.91.4" ] || [ "$5" != "bm" ]; then exit 91; fi
+shift 5
 if [ "$1" = "--version" ]; then echo 'Basic Memory version: 0.22.1'; exit 0; fi
 if [ "$1" = "project" ] && [ "$2" = "list" ]; then printf '{"projects":[{"name":"research","local_path":"%s"}]}\\n' '${kbDir}'; exit 0; fi
 if [ "$1" = "reindex" ]; then exit 0; fi
@@ -170,10 +172,10 @@ exit 92
     },
   });
   expect(await readFile(join(root, "calls"), "utf8")).toBe(`--version
---from basic-memory==0.22.1 bm --version
---from basic-memory==0.22.1 bm project list --local --json
---from basic-memory==0.22.1 bm reindex --project research --search
---from basic-memory==0.22.1 bm schema infer meeting --project research --threshold 0.4 --json --local
+--from basic-memory==0.22.1 --with litellm==1.91.4 bm --version
+--from basic-memory==0.22.1 --with litellm==1.91.4 bm project list --local --json
+--from basic-memory==0.22.1 --with litellm==1.91.4 bm reindex --project research --search
+--from basic-memory==0.22.1 --with litellm==1.91.4 bm schema infer meeting --project research --threshold 0.4 --json --local
 `);
 });
 
@@ -184,20 +186,20 @@ echo 'Basic Memory version: 99.0.0'
   await fakeExecutable("uvx", `#!/bin/sh
 printf '%s\\n' "$*" >> '${join(root, "calls")}'
 if [ "$1" = "--version" ]; then echo 'uvx 0.8.0'; exit 0; fi
-if [ "$1" = "--from" ] && [ "$2" = "basic-memory==0.22.1" ] && [ "$3" = "bm" ] && [ "$4" = "--version" ]; then
+if [ "$1" = "--from" ] && [ "$2" = "basic-memory==0.22.1" ] && [ "$3" = "--with" ] && [ "$4" = "litellm==1.91.4" ] && [ "$5" = "bm" ] && [ "$6" = "--version" ]; then
   echo 'Basic Memory version: 0.22.1'
   exit 0
 fi
-if [ "$1" = "--from" ] && [ "$4" = "project" ] && [ "$5" = "list" ]; then printf '{"projects":[{"name":"research","local_path":"%s"}]}\\n' '${kbDir}'; exit 0; fi
-if [ "$1" = "--from" ] && [ "$4" = "tool" ]; then /bin/cat '${join(fixtureDir, "search-empty.json")}'; exit 0; fi
+if [ "$1" = "--from" ] && [ "$6" = "project" ] && [ "$7" = "list" ]; then printf '{"projects":[{"name":"research","local_path":"%s"}]}\\n' '${kbDir}'; exit 0; fi
+if [ "$1" = "--from" ] && [ "$6" = "tool" ]; then /bin/cat '${join(fixtureDir, "search-empty.json")}'; exit 0; fi
 exit 92
 `);
 
   expect(await new BasicMemoryAdapter().search(kbDir, "research", "meeting")).toEqual({ ok: true, value: [] });
   expect(await readFile(join(root, "calls"), "utf8")).toBe(`--version
---from basic-memory==0.22.1 bm --version
---from basic-memory==0.22.1 bm project list --local --json
---from basic-memory==0.22.1 bm tool search-notes meeting --project research
+--from basic-memory==0.22.1 --with litellm==1.91.4 bm --version
+--from basic-memory==0.22.1 --with litellm==1.91.4 bm project list --local --json
+--from basic-memory==0.22.1 --with litellm==1.91.4 bm tool search-notes meeting --project research
 `);
 });
 
