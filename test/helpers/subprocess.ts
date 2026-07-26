@@ -38,6 +38,7 @@ export async function createKbHarness(): Promise<KbHarness> {
     HOME: home,
     XDG_CONFIG_HOME: xdgConfigHome,
     PATH: pathDir,
+    BUN_INSTALL: join(root, "bun-install"),
     BUN_BIN: process.execPath,
     KB_BIN: kbBin,
   };
