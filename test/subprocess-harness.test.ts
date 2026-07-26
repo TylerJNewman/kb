@@ -1,5 +1,6 @@
 import { afterEach, beforeEach, expect, test } from "bun:test";
-import { readdir } from "node:fs/promises";
+import { mkdir, readdir } from "node:fs/promises";
+import { join } from "node:path";
 import { createKbHarness, type KbHarness } from "./helpers/subprocess";
 
 let harness: KbHarness;
@@ -14,13 +15,14 @@ afterEach(async () => {
 
 test("harness runs kb with isolated HOME, XDG_CONFIG_HOME, cwd, and controlled PATH", async () => {
   await harness.writeFakeExecutable("git", "#!/bin/sh\necho fake-git\n");
+  await mkdir(join(harness.home, ".bun"));
 
   const result = await harness.runKb(["--help"]);
 
   expect(result.code).toBe(0);
   expect(result.stderr).toBe("");
   expect(await harness.listCwd()).toEqual([]);
-  expect((await readdir(harness.home)).filter((entry) => entry !== "Library")).toEqual([]);
+  expect((await readdir(harness.home)).filter((entry) => entry !== "Library" && entry !== ".bun")).toEqual([]);
   expect(await readdir(harness.xdgConfigHome)).toEqual([]);
 
   const fakeGit = await harness.run("git", []);
