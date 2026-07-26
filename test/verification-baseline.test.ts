@@ -25,7 +25,8 @@ test("typecheck and verify scripts use repository-local tools", async () => {
   };
 
   expect(pkg.scripts?.typecheck).toBe("bun run tsc --noEmit --project tsconfig.json");
-  expect(pkg.scripts?.verify).toBe("bun run typecheck && bun test");
+  expect(pkg.scripts?.test).toBe("for file in test/*.test.ts; do bun test --timeout 30000 \"$file\" || exit $?; done");
+  expect(pkg.scripts?.verify).toBe("bun run typecheck && bun run test");
   expect(pkg.scripts?.typecheck).not.toContain("bunx");
   expect(pkg.scripts?.typecheck).not.toContain("npx");
 });
