@@ -531,6 +531,7 @@ ids:
 });
 
 test("kb init refuses home and points at kb new", async () => {
+  await mkdir(join(harness.home, ".bun"));
   const result = await harness.run("kb", ["init"], { cwd: harness.home });
 
   expect(result).toEqual({
@@ -538,7 +539,7 @@ test("kb init refuses home and points at kb new", async () => {
     stdout: "",
     stderr: "kb: refusing to scaffold a KB here; use `kb new <name>` from home or root\n",
   });
-  expect((await readdir(harness.home)).filter((entry) => entry !== "Library")).toEqual([]);
+  expect((await readdir(harness.home)).filter((entry) => entry !== "Library" && entry !== ".bun")).toEqual([]);
 });
 
 test("kb init refuses filesystem root and points at kb new", async () => {
