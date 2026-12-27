@@ -52,7 +52,7 @@ test("identical adds are truthful idempotent replays with one audit event", asyn
   expect(second).toEqual({
     code: 0,
     stderr: "",
-    stdout: `Raw source already present: raw/source-48b972e2f225.txt\n\n${first.stdout}`,
+    stdout: expect.stringMatching(/^Raw source already present: raw\/source-48b972e2f225\.txt\nReplaying pending Add: add-[a-f0-9]{24}\n\nAdd playbook\n/),
   });
   expect(await readdir(join(kbDir, "raw"))).toEqual(["source-48b972e2f225.txt"]);
   const log = await readFile(join(kbDir, "log.md"), "utf8");
@@ -100,18 +100,46 @@ test("an abandoned Add is durable, visible, resumable, and explicitly completabl
 
   const added = await harness.runKb(["add", source, "--in", "research"]);
   const rawRef = /^Raw source: (raw\/.+)$/m.exec(added.stdout)?.[1];
+  const handoffId = /^Handoff ID: (add-[a-f0-9]{24})$/m.exec(added.stdout)?.[1];
   expect(rawRef).toBeDefined();
+  expect(handoffId).toBeDefined();
 
   const status = await harness.runKb(["status", "--in", "research"]);
   expect(status.stdout).toContain("Health: unfinished work");
-  expect(status.stdout).toContain(`Resume: kb add --resume ${rawRef} --in research`);
+  expect(status.stdout).toContain(`Resume: kb add --resume ${handoffId} --in research`);
+  expect(status.stdout).not.toContain(`Resume: kb add --resume ${rawRef} --in research`);
 
-  const resumed = await harness.runKb(["add", "--resume", rawRef!, "--in", "research"]);
+  const rawResume = await harness.runKb(["add", "--resume", rawRef!, "--in", "research"]);
+  expect(rawResume.code).toBe(64);
+  expect(rawResume.stderr).toContain(`no Add handoff for ${rawRef}`);
+
+  const resumed = await harness.runKb(["add", "--resume", handoffId!, "--in", "research"]);
   expect(resumed.code).toBe(0);
   expect(resumed.stdout).toContain("Resuming pending Add");
   expect(resumed.stdout).toContain("Memory target: memories/one.md");
 
-  await writeFile(join(kbDir, "memories", "one.md"), "---\ntitle: One\npermalink: one\n---\n\n# One\n");
+  await writeFile(join(kbDir, "memories", "one.md"), `---
+title: One
+type: note
+tags:
+  - research
+permalink: one
+source_refs:
+  - ${rawRef}
+---
+
+## Summary
+
+One
+
+## Observations
+
+- [summary] One #research
+
+## Relations
+
+- relates_to [[Source]]
+`);
   await appendFile(
     join(kbDir, "index.md"),
     "\n- [[memories/one.md|One]] | category: source | summary: One source\n",
@@ -158,7 +186,7 @@ test("Reflect keeps its worklist pending until explicit completion", async () =>
   const topicPath = join(kbDir, "memories", "topic.md");
   await writeFile(
     topicPath,
-    "---\ntitle: Topic\npermalink: topic\n---\n\nChanged fact.\n",
+    "---\ntitle: Topic\ntype: note\ntags:\n  - research\npermalink: topic\n---\n\n## Summary\n\nChanged fact.\n",
   );
   const topicChangedAt = new Date("2026-07-10T11:00:00.000Z");
   await utimes(topicPath, topicChangedAt, topicChangedAt);
@@ -207,6 +235,7 @@ test("concurrent same-name new leaves one complete registered KB", async () => {
   expect((await readdir(join(harness.home, "kb", "same"))).sort()).toEqual([
     ".git",
     "AGENTS.md",
+    "CLAUDE.md",
     "index.md",
     "kb.yaml",
     "log.md",
@@ -214,7 +243,8 @@ test("concurrent same-name new leaves one complete registered KB", async () => {
     "raw",
   ]);
   const registry = await readFile(join(harness.xdgConfigHome, "kb", "config.yaml"), "utf8");
-  expect(registry.match(/  same: /g)).toHaveLength(1);
+  expect(registry.match(/  same: \//g)).toHaveLength(1);
+  expect(registry.match(/  same: kb_[0-9a-f]{16}/g)).toHaveLength(1);
 });
 
 test("kb init adopts a valid external KB after Registry loss", async () => {
@@ -222,6 +252,7 @@ test("kb init adopts a valid external KB after Registry loss", async () => {
   await mkdir(external);
   expect((await harness.run("kb", ["init"], { cwd: external })).code).toBe(0);
   const before = await readFile(join(external, "kb.yaml"), "utf8");
+  await rm(join(external, "CLAUDE.md"));
   await rm(join(harness.xdgConfigHome, "kb", "config.yaml"));
 
   const adopted = await harness.run("kb", ["init"], { cwd: external });
@@ -229,6 +260,7 @@ test("kb init adopts a valid external KB after Registry loss", async () => {
   expect(adopted.code).toBe(0);
   expect(adopted.stdout).toContain("Registered existing KB: external");
   expect(await readFile(join(external, "kb.yaml"), "utf8")).toBe(before);
+  expect(await readFile(join(external, "CLAUDE.md"), "utf8")).toBe("@AGENTS.md\n");
   expect((await harness.runKb(["status", "--in", "external"])).code).toBe(0);
 });
 
@@ -237,6 +269,7 @@ test("missing config in a containing KB blocks default fallback", async () => {
   const damaged = join(harness.home, "kb", "damaged");
   await mkdir(damaged);
   expect((await harness.run("kb", ["init"], { cwd: damaged })).code).toBe(0);
+  await rm(join(damaged, "CLAUDE.md"));
   await rm(join(damaged, "kb.yaml"));
   const deep = join(damaged, "memories", "deep");
   await mkdir(deep);
@@ -277,17 +310,22 @@ lastReflectAt: null
   const status = await harness.runKb(["status", "--in", "research"]);
   const add = await harness.runKb(["add", source, "--in", "research"]);
 
-  expect(status.code).toBe(65);
-  expect(status.stdout).toContain("Health: invalid kb.yaml");
-  expect(add.code).toBe(65);
+  expect(status.code).toBe(64);
+  expect(status.stdout).toBe("");
+  expect(status.stderr).toContain("kb: invalid kb.yaml:");
+  expect(add.code).toBe(64);
   expect(await readdir(join(kbDir, "raw"))).toEqual([]);
 });
 
 test("concurrent enable search callers execute one Engine transaction", async () => {
   await createResearchKb();
   await harness.writeFakeExecutable("bm", `#!/bin/sh
-if [ "$1" = "--version" ]; then exit 0; fi
-if [ "$1" = "project" ]; then echo project-add >> "$HOME/engine-calls"; /bin/sleep 0.1; exit 0; fi
+if [ "$1" = "--version" ]; then echo 'Basic Memory version: 0.22.1'; exit 0; fi
+if [ "$1" = "project" ] && [ "$2" = "list" ]; then
+  if [ -f "$HOME/project-added" ]; then printf '{"projects":[{"name":"research","local_path":"%s/kb/research"}]}\n' "$HOME"; else echo '{"projects":[]}'; fi
+  exit 0
+fi
+if [ "$1" = "project" ] && [ "$2" = "add" ]; then echo project-add >> "$HOME/engine-calls"; : > "$HOME/project-added"; /bin/sleep 0.1; exit 0; fi
 if [ "$1" = "reindex" ]; then echo reindex >> "$HOME/engine-calls"; /bin/sleep 0.1; exit 0; fi
 exit 1
 `);

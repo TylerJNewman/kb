@@ -17,7 +17,7 @@ async function text(path: string): Promise<string> {
 
 test("beginner install guidance includes the runtime and Git required by kb", async () => {
   expect((await text("bin/kb")).startsWith("#!/usr/bin/env bun\n")).toBe(true);
-  expect(JSON.parse(await text("package.json")).engines.bun).toBe(">=1.1.0");
+  expect(JSON.parse(await text("package.json")).engines.bun).toBe("1.3.10");
 
   for (const path of beginnerSurfaces) {
     const content = await text(path);
@@ -122,5 +122,21 @@ test("onboarding exposes safe recovery without making kb new idempotent", async 
 test("beginner guidance calls research an example KB name", async () => {
   for (const path of [...beginnerSurfaces, "src/cli.ts"]) {
     expect((await text(path)).toLowerCase(), path).toContain("research is just an example name");
+  }
+});
+
+test("beginner guidance keeps editors and agents optional", async () => {
+  for (const path of beginnerSurfaces) {
+    expect((await text(path)), path).toContain("Obsidian is optional; Claude is one possible agent, not a dependency.");
+  }
+});
+
+test("raw safety guidance describes integrity conventions without claiming an OS sandbox", async () => {
+  const relevantSurfaces = ["docs/START-HERE.md", "site/index.html", "site/walkthrough.html"];
+  for (const path of relevantSurfaces) {
+    const content = await text(path);
+    expect(content, path).toContain("integrity and tamper-detection convention");
+    expect(content, path).toContain("not an OS sandbox");
+    expect(content, path).not.toContain("can never corrupt your evidence");
   }
 });
