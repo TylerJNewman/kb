@@ -105,7 +105,10 @@ export async function commitPreparedReflectTransition(
       const recovered = await recoverPendingTransition(kbPath);
       if (recovered !== null) {
         await presentAndAcknowledge(kbPath, recovered, () => {});
-        return;
+        // A recovered event only answers a request for that same event.
+        if (recovered.instant === instant && sameChangedMemories(recovered.changed, changed)) {
+          return;
+        }
       }
       const history = await readFile(historyPath(kbPath), "utf8");
       const latest = reflectEvents(history).at(-1);
