@@ -105,8 +105,10 @@ export async function commitPreparedReflectTransition(
       const recovered = await recoverPendingTransition(kbPath);
       if (recovered !== null) {
         await presentAndAcknowledge(kbPath, recovered, () => {});
-        // A recovered event only answers a request for that same event.
-        if (recovered.instant === instant && sameChangedMemories(recovered.changed, changed)) {
+        // A retry with nothing to commit replays the recovered event (ADR 0006, rule 3).
+        // A handoff for other Memories still has to be committed.
+        if (changed.length === 0
+          || (recovered.instant === instant && sameChangedMemories(recovered.changed, changed))) {
           return;
         }
       }

@@ -125,6 +125,22 @@ test("completing a handoff still commits it after recovering an earlier interrup
   expect(await readFile(join(kbPath, "kb.yaml"), "utf8")).toContain(`lastReflectAt: ${handoffInstant}`);
 });
 
+test("retrying an interrupted reflect with no Memory changes replays its event", async () => {
+  const instant = "2026-07-07T12:00:00.000Z";
+  const kbPath = join(harness.home, "kb", "research");
+  expect((await harness.run("kb", ["reflect", "--in", "research"], { env: { KB_NOW: "2026-07-06T12:00:00.000Z" } })).code).toBe(0);
+  expect((await harness.runKb(["reflect", "--complete", "--in", "research"])).code).toBe(0);
+  const interrupted = await harness.run("kb", ["reflect", "--in", "research"], {
+    env: { KB_NOW: instant, KB_FAIL_REFLECT_TRANSITION: "after-history" },
+  });
+  expect(interrupted.code).toBe(69);
+
+  expect((await harness.run("kb", ["reflect", "--in", "research"], { env: { KB_NOW: "2026-07-08T12:00:00.000Z" } })).code).toBe(0);
+
+  expect((await readFile(join(kbPath, "log.md"), "utf8")).match(/^## .* reflect \| 0 memories/gm)).toHaveLength(1);
+  expect(await readFile(join(kbPath, "kb.yaml"), "utf8")).toContain(`lastReflectAt: ${instant}`);
+});
+
 test("concurrent reflects serialize into coherent events", async () => {
   const instant = "2026-07-07T12:00:00.000Z";
   const runs = await Promise.all([
