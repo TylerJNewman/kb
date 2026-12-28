@@ -105,7 +105,12 @@ export async function commitPreparedReflectTransition(
       const recovered = await recoverPendingTransition(kbPath);
       if (recovered !== null) {
         await presentAndAcknowledge(kbPath, recovered, () => {});
-        return;
+        // A retry with nothing to commit replays the recovered event (ADR 0006, rule 3).
+        // A handoff for other Memories still has to be committed.
+        if (changed.length === 0
+          || (recovered.instant === instant && sameChangedMemories(recovered.changed, changed))) {
+          return;
+        }
       }
       const history = await readFile(historyPath(kbPath), "utf8");
       const latest = reflectEvents(history).at(-1);
